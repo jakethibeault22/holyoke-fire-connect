@@ -52,6 +52,12 @@ const ROLE_LABELS = {
   'super_user': 'Super User',
 };
 
+// "Fire Chief", or "Training, Officer" for people with several roles
+const roleText = (u) =>
+  (u.roles && u.roles.length > 0
+    ? u.roles.map(r => ROLE_LABELS[r] || r).join(', ')
+    : (ROLE_LABELS[u.role] || u.role || ''));
+
 const originalFetch = window.fetch;
 window.fetch = async (...args) => {
   const res = await originalFetch(...args);
@@ -826,7 +832,7 @@ const handlePostBulletin = async () => {
     formData.append('body', bulletinBody);
     formData.append('category', bulletinCategory);
     formData.append('displayMinutes', bulletinCategory === 'commissioners' ? 0 : displayMinutes);
-	formData.append('displayCritical', displayCritical && displayMinutes > 0 && bulletinCategory !== 'commissioners' ? 'true' : 'false');
+    formData.append('displayCritical', displayCritical && displayMinutes > 0 && bulletinCategory !== 'commissioners' ? 'true' : 'false');
     formData.append('userId', user.id);
 
     bulletinFiles.forEach(file => {
@@ -1822,7 +1828,7 @@ if (!user) {
                           <option value={4320}>Yes, for 3 days</option>
                           <option value={10080}>Yes, for 1 week</option>
                         </select>
-						                        {displayMinutes > 0 && (
+                        {displayMinutes > 0 && (
                           <label className="flex items-start gap-2 mt-2 text-sm">
                             <input
                               type="checkbox"
@@ -2311,8 +2317,9 @@ if (!user) {
                   .filter(u => {
                     const query = messageRecipientSearch.toLowerCase();
                     return (
-                      u.name.toLowerCase().includes(query) ||
-                      u.username.toLowerCase().includes(query)
+                                            u.name.toLowerCase().includes(query) ||
+                      u.username.toLowerCase().includes(query) ||
+                      roleText(u).toLowerCase().includes(query)
                     );
                   })
                   .map(u => (
@@ -2326,12 +2333,15 @@ if (!user) {
                         onChange={() => toggleRecipient(u.id)}
                         className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
                       />
-                      <span className="text-sm font-medium text-gray-700">{u.name}</span>
+                      <span className="text-sm">
+                        <span className="font-medium text-gray-700">{u.name}</span>
+                        {roleText(u) && <span className="ml-2 text-xs text-gray-400">{roleText(u)}</span>}
+                      </span>
                     </label>
                   ))}
                 {users.filter(u => {
                   const query = messageRecipientSearch.toLowerCase();
-                  return u.name.toLowerCase().includes(query) || u.username.toLowerCase().includes(query);
+                  return u.name.toLowerCase().includes(query) || u.username.toLowerCase().includes(query) || roleText(u).toLowerCase().includes(query);
                 }).length === 0 && (
                   <div className="px-4 py-8 text-center text-gray-500 text-sm">
                     No users found
@@ -2363,7 +2373,10 @@ if (!user) {
                       key={userId} 
                       className="inline-flex items-center gap-2 bg-white text-gray-700 px-3 py-1.5 rounded-full text-sm border border-gray-200 shadow-sm"
                     >
-                      {selectedUser.name}
+                      <span>
+                        {selectedUser.name}
+                        {roleText(selectedUser) && <span className="ml-1.5 text-xs text-gray-400">{roleText(selectedUser)}</span>}
+                      </span>
                       <button 
                         onClick={() => toggleRecipient(userId)}
                         className="hover:bg-gray-100 rounded-full p-0.5 transition-colors"
@@ -2539,7 +2552,7 @@ if (!user) {
 
             {adminTab === 'apron' && <DisplayKeys />}
             {adminTab === 'backups' && <BackupPanel />}
-			            <StoragePanel />
+            {adminTab === 'backups' && <StoragePanel />}
 
             {adminTab === 'authorization' && pendingUsers.length === 0 && passwordResetRequests.length === 0 && (
               <div className="bg-white border rounded-lg shadow-sm p-6 text-gray-600">
