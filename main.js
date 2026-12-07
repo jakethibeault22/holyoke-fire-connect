@@ -279,7 +279,7 @@ async function getUserById(userId) {
 // Users
 async function getUsers() {
   const result = await pool.query(
-    'SELECT id, email, name, username, is_admin, role, status FROM users ORDER BY name'
+    "SELECT id, email, name, username, is_admin, role, status FROM users WHERE status <> 'deleted' ORDER BY name"
   );
 
   // Add roles to each user

@@ -499,6 +499,30 @@ const handleForgotPassword = async () => {
     }
   };
 
+const handleDeleteAccount = async () => {
+  if (!window.confirm('Delete your account? This cannot be undone. Your name, email and login are removed. Bulletins and messages you posted stay, shown as "Deleted user".')) return;
+  const password = window.prompt('Enter your password to confirm:');
+  if (!password) return;
+  try {
+    const res = await fetch('/api/account/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      alert(data.error || 'Could not delete account');
+      return;
+    }
+    setUser(null);
+    localStorage.removeItem('user');
+    localStorage.removeItem('currentView');
+    window.location.reload();
+  } catch (err) {
+    alert('Could not delete account');
+  }
+};
+
 const handleLogout = async () => {
   try { await fetch('/api/logout', { method: 'POST' }); } catch (err) {}
   setUser(null);
@@ -1608,7 +1632,13 @@ if (!user) {
             className="w-full flex items-center gap-3 px-2 py-2 text-red-100 hover:text-white transition text-left"
           >
             <LogOut className="h-5 w-5" />
-            <span className="text-lg">Logout</span>
+                        <span className="text-lg">Logout</span>
+          </button>
+          <button
+            onClick={handleDeleteAccount}
+            className="w-full px-2 py-1 text-sm text-red-300 hover:text-white transition text-left"
+          >
+            Delete my account
           </button>
         </div>
       </div>

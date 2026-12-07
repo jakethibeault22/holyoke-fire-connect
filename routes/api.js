@@ -7,6 +7,7 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const backup = require('../scripts/backup');
 const cloudFiles = require('../scripts/cloudinary-files');
+const { deleteOwnAccount } = require('../scripts/account-deletion');
 const { pool } = require('../config/db');
 
 const {
@@ -348,6 +349,20 @@ router.post('/logout', (req, res) => {
 router.get('/me', (req, res) => {
   res.json(req.user);
 });
+
+// User deletes their own account (required by the App Store). Needs the password.
+router.post('/account/delete', h(async (req, res) => {
+  const { password } = req.body || {};
+  if (!password || !(await verifyPassword(req.user.id, password))) {
+    return res.status(403).json({ error: 'Password is incorrect' });
+  }
+  const result = await deleteOwnAccount(pool, req.user);
+  if (result.error) {
+    return res.status(result.status).json({ error: result.error });
+  }
+  res.clearCookie(COOKIE_NAME, cookieOptions());
+  res.json({ success: true });
+}));
 
 // Get a user (self or admin only)
 router.get('/user/:id', h(async (req, res) => {

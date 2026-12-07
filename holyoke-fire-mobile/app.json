@@ -14,9 +14,15 @@
     "assetBundlePatterns": [
       "**/*"
     ],
-    "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "com.holyokefire.connect"
+        "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.holyokefire.connect",
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryUsageDescription": "Choose photos and videos to attach to bulletins and messages.",
+        "NSCameraUsageDescription": "Take photos to attach to bulletins and messages."
+      }
     },
     "android": {
       "googleServicesFile": "./google-services.json",
