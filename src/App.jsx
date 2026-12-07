@@ -150,6 +150,7 @@ export default function App() {
   const [approvingUser, setApprovingUser] = useState(null);
   const [assignedRole, setAssignedRole] = useState("firefighter");
   const [userSearchQuery, setUserSearchQuery] = useState("");
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [uploadFile, setUploadFile] = useState(null);
   const messagesEndRef = useRef(null);
   const [visibleCategories, setVisibleCategories] = useState([]);
@@ -500,7 +501,7 @@ const handleForgotPassword = async () => {
   };
 
 const handleDeleteAccount = async () => {
-  if (!window.confirm('Delete your account? This cannot be undone. Your name, email and login are removed. Bulletins and messages you posted stay, shown as "Deleted user".')) return;
+  if (deleteConfirmText !== 'DELETE') return;
   const password = window.prompt('Enter your password to confirm:');
   if (!password) return;
   try {
@@ -919,7 +920,13 @@ const handleDeleteMessage = async (messageId) => {
     });
     const data = await res.json();
     
-    if (data.success) {
+        if (data.success) {
+      // Drop the cached copy so a later reply doesn't open to stale messages
+      setThreadMessages(prev => {
+        const updated = { ...prev };
+        delete updated[selectedThread];
+        return updated;
+      });
       setSelectedThread(null);
       fetchInbox();
     } else {
@@ -1594,8 +1601,18 @@ if (!user) {
     view === "files" ? "text-white bg-red-700" : "text-gray-300 hover:text-white hover:bg-red-700"
   }`}
 >
-  <FileText className="h-5 w-5" />
+    <FileText className="h-5 w-5" />
   <span className="text-lg">Files</span>
+</button>
+
+<button
+  onClick={() => { setView("account"); setDeleteConfirmText(""); }}
+  className={`w-full flex items-center gap-3 px-2 py-3 rounded transition text-left ${
+    view === "account" ? "text-white bg-red-700" : "text-gray-300 hover:text-white hover:bg-red-700"
+  }`}
+>
+  <Edit className="h-5 w-5" />
+  <span className="text-lg">My Account</span>
 </button>
 
 {(user.role === 'admin' || user.role === 'super_user' || user.roles?.includes('admin') || user.roles?.includes('super_user')) && (
@@ -1634,12 +1651,7 @@ if (!user) {
             <LogOut className="h-5 w-5" />
                         <span className="text-lg">Logout</span>
           </button>
-          <button
-            onClick={handleDeleteAccount}
-            className="w-full px-2 py-1 text-sm text-red-300 hover:text-white transition text-left"
-          >
-            Delete my account
-          </button>
+          
         </div>
       </div>
 
@@ -2074,7 +2086,7 @@ if (!user) {
                             key={msg.id}
                             onClick={() => {
                               setSelectedThread(msg.thread_id);
-                              fetchThreadMessages(msg.thread_id);
+                              fetchThreadMessages(msg.thread_id, true);
                               if (unread) markMessageAsRead(msg.id);
                             }}
                             className={`p-4 border-b cursor-pointer transition-colors ${
@@ -2512,6 +2524,43 @@ if (!user) {
     </div>
   </div>
 )}
+
+        {view === "account" && (
+          <div className="space-y-6 max-w-xl">
+            <h2 className="text-2xl font-bold">My Account</h2>
+            <div className="bg-white rounded border p-4">
+              <p className="font-medium">{user.name}</p>
+              <p className="text-sm text-gray-500">{user.email}</p>
+              <p className="text-sm text-gray-500">{roleText(user)}</p>
+            </div>
+
+            <div className="border-2 border-red-300 bg-red-50 rounded p-4 space-y-3">
+              <h3 className="text-lg font-semibold text-red-800">Delete my account</h3>
+              <p className="text-sm text-gray-700">
+                This permanently removes your name, email, username, password and role assignments, and signs you out
+                everywhere. It cannot be undone. Bulletins and messages you already posted stay for the department's
+                records and appear as "Deleted user".
+              </p>
+              <label className="block text-sm font-medium text-gray-700">
+                Type DELETE to enable the button
+              </label>
+              <input
+                type="text"
+                value={deleteConfirmText}
+                onChange={(e) => setDeleteConfirmText(e.target.value)}
+                className="w-full p-2 border rounded"
+                autoComplete="off"
+              />
+              <button
+                onClick={handleDeleteAccount}
+                disabled={deleteConfirmText !== 'DELETE'}
+                className="px-4 py-2 rounded bg-red-700 text-white font-medium disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Delete my account
+              </button>
+            </div>
+          </div>
+        )}
 
         {view === "sent" && (
           <div className="space-y-3">
