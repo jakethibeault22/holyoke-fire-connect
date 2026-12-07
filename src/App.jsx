@@ -151,6 +151,9 @@ export default function App() {
   const [assignedRole, setAssignedRole] = useState("firefighter");
   const [userSearchQuery, setUserSearchQuery] = useState("");
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [editingDisplayId, setEditingDisplayId] = useState(null);
+  const [editDisplayMinutes, setEditDisplayMinutes] = useState(240);
+  const [editDisplayCritical, setEditDisplayCritical] = useState(false);
   const [uploadFile, setUploadFile] = useState(null);
   const messagesEndRef = useRef(null);
   const [visibleCategories, setVisibleCategories] = useState([]);
@@ -886,6 +889,28 @@ const handlePostBulletin = async () => {
     console.error('Error posting bulletin:', err);
   }
 };
+
+  const isOnDisplay = (b) => !!b.display_until && new Date(b.display_until) > new Date();
+
+  // Put an already-posted bulletin on the firehouse displays (minutes = 0 removes it)
+  const saveDisplay = async (bulletinId, minutes) => {
+    try {
+      const res = await fetch(`/api/bulletins/${bulletinId}/display`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ displayMinutes: minutes, displayCritical: minutes > 0 && editDisplayCritical })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setEditingDisplayId(null);
+        fetchBulletins(selectedBulletinCategory);
+      } else {
+        alert(data.error || 'Could not update the firehouse displays');
+      }
+    } catch (err) {
+      alert('Could not update the firehouse displays');
+    }
+  };
 
   const handleDeleteBulletin = async (bulletinId) => {
     if (!confirm('Delete this bulletin?')) return;
@@ -1928,9 +1953,35 @@ if (!user) {
       <div className="flex justify-between items-start mb-2">
         <div>
           <h3 className="text-lg font-semibold">{b.title}</h3>
-          <p className="text-sm text-gray-600">
+                    <p className="text-sm text-gray-600">
             By {b.author_name} on {new Date(b.created_at).toLocaleDateString()}
           </p>
+          {b.category !== 'commissioners' && (
+            <p className="text-xs mt-1 flex items-center gap-2 flex-wrap">
+              {isOnDisplay(b) ? (
+                <span className="text-green-700 font-medium">
+                  On firehouse displays until{' '}
+                  {new Date(b.display_until).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                  {b.display_critical ? ' (Critical)' : ''}
+                </span>
+              ) : (
+                <span className="text-gray-400">Not on firehouse displays</span>
+              )}
+              {(bulletinPermissions.canPost || user.role === 'admin' || user.role === 'super_user' || user.roles?.includes('admin') || user.roles?.includes('super_user') || b.author_id === user.id) && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setEditingDisplayId(b.id);
+                    setEditDisplayMinutes(240);
+                    setEditDisplayCritical(isOnDisplay(b) && !!b.display_critical);
+                  }}
+                  className="text-blue-600 hover:underline"
+                >
+                  {isOnDisplay(b) ? 'Change' : 'Show on displays'}
+                </button>
+              )}
+            </p>
+          )}
         </div>
         {(bulletinPermissions.canDelete || user.role === 'admin' || b.author_id === user.id) && (
           <button 
@@ -1943,6 +1994,49 @@ if (!user) {
           </button>
         )}
       </div>
+            {editingDisplayId === b.id && (
+        <div className="mb-3 p-3 border rounded bg-gray-50 space-y-2" onClick={(e) => e.stopPropagation()}>
+          <label className="block text-sm font-medium">Show on firehouse displays for (counting from now)</label>
+          <select
+            value={editDisplayMinutes}
+            onChange={(e) => setEditDisplayMinutes(Number(e.target.value))}
+            className="w-full p-2 border rounded"
+          >
+            <option value={60}>1 hour</option>
+            <option value={240}>4 hours</option>
+            <option value={720}>12 hours</option>
+            <option value={1440}>24 hours</option>
+            <option value={4320}>3 days</option>
+            <option value={10080}>1 week</option>
+          </select>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={editDisplayCritical}
+              onChange={(e) => setEditDisplayCritical(e.target.checked)}
+              className="mt-1"
+            />
+            <span>
+              <span className="font-medium text-red-700">Critical</span>: pin on the right side of the display
+              (doesn't rotate) for the whole time
+            </span>
+          </label>
+          <div className="flex gap-2 flex-wrap">
+            <Button onClick={() => saveDisplay(b.id, editDisplayMinutes)}>Save</Button>
+            {isOnDisplay(b) && (
+              <button
+                onClick={() => saveDisplay(b.id, 0)}
+                className="px-3 py-2 border border-red-300 text-red-700 rounded hover:bg-red-50"
+              >
+                Remove from displays
+              </button>
+            )}
+            <button onClick={() => setEditingDisplayId(null)} className="px-3 py-2 border rounded hover:bg-gray-100">
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
       <p className="whitespace-pre-wrap">{b.body}</p>
       {bulletinAttachments[b.id]?.length > 0 && (
         <div className="mt-3 border-t pt-3">

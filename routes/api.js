@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const backup = require('../scripts/backup');
 const cloudFiles = require('../scripts/cloudinary-files');
 const { deleteOwnAccount } = require('../scripts/account-deletion');
+const { setBulletinDisplay } = require('../scripts/bulletin-display');
 const { pool } = require('../config/db');
 
 const {
@@ -849,6 +850,25 @@ router.post('/bulletins/mark-read', h(async (req, res) => {
   );
 
   res.json({ success: true });
+}));
+
+// Add a posted bulletin to the firehouse displays, change its time, or remove it (displayMinutes 0)
+router.put('/bulletins/:id/display', h(async (req, res) => {
+  const body = req.body || {};
+  const result = await setBulletinDisplay({
+    pool,
+    user: req.user,
+    bulletinId: parseInt(req.params.id, 10),
+    minutes: parseInt(body.displayMinutes, 10) || 0,
+    critical: body.displayCritical === true || body.displayCritical === 'true',
+    durations: DISPLAY_DURATIONS,
+    blockedCategories: NO_DISPLAY_CATEGORIES,
+    canPost: canPostBulletin
+  });
+  if (result.error) {
+    return res.status(result.status).json({ error: result.error });
+  }
+  res.json({ success: true, display_until: result.display_until, display_critical: result.display_critical });
 }));
 
 router.delete('/bulletins/:id', h(async (req, res) => {
