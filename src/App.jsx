@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import DisplayKeys from "./DisplayKeys.jsx";
 import BackupPanel from "./BackupPanel.jsx";
 import StoragePanel from "./StoragePanel.jsx";
-import { Inbox, Megaphone, Send, PlusCircle, Trash2, X, LogOut, Paperclip, Download, Users, Edit, CheckCircle, XCircle, UserPlus, FileText, File, Menu } from "lucide-react";
+import { Inbox, Megaphone, Send, PlusCircle, Trash2, X, LogOut, Paperclip, Download, Users, Edit, CheckCircle, XCircle, UserPlus, FileText, File, Menu, Tv } from "lucide-react";
 
 function Card({ children, className = "", onClick }) {
   return (
@@ -891,6 +891,11 @@ const handlePostBulletin = async () => {
 };
 
   const isOnDisplay = (b) => !!b.display_until && new Date(b.display_until) > new Date();
+
+  const canEditDisplay = (b) =>
+    b.category !== 'commissioners' &&
+    (bulletinPermissions.canPost || user.role === 'admin' || user.role === 'super_user' ||
+      user.roles?.includes('admin') || user.roles?.includes('super_user') || b.author_id === user.id);
 
   // Put an already-posted bulletin on the firehouse displays (minutes = 0 removes it)
   const saveDisplay = async (bulletinId, minutes) => {
@@ -1956,43 +1961,43 @@ if (!user) {
                     <p className="text-sm text-gray-600">
             By {b.author_name} on {new Date(b.created_at).toLocaleDateString()}
           </p>
-          {b.category !== 'commissioners' && (
-            <p className="text-xs mt-1 flex items-center gap-2 flex-wrap">
-              {isOnDisplay(b) ? (
-                <span className="text-green-700 font-medium">
-                  On firehouse displays until{' '}
-                  {new Date(b.display_until).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
-                  {b.display_critical ? ' (Critical)' : ''}
-                </span>
-              ) : (
-                <span className="text-gray-400">Not on firehouse displays</span>
-              )}
-              {(bulletinPermissions.canPost || user.role === 'admin' || user.role === 'super_user' || user.roles?.includes('admin') || user.roles?.includes('super_user') || b.author_id === user.id) && (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setEditingDisplayId(b.id);
-                    setEditDisplayMinutes(240);
-                    setEditDisplayCritical(isOnDisplay(b) && !!b.display_critical);
-                  }}
-                  className="text-blue-600 hover:underline"
-                >
-                  {isOnDisplay(b) ? 'Change' : 'Show on displays'}
-                </button>
-              )}
+                    {isOnDisplay(b) && (
+            <p className="text-xs mt-1 text-green-700 font-medium">
+              On firehouse displays until{' '}
+              {new Date(b.display_until).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+              {b.display_critical ? ' (Critical)' : ''}
             </p>
           )}
         </div>
-        {(bulletinPermissions.canDelete || user.role === 'admin' || b.author_id === user.id) && (
-          <button 
-            onClick={(e) => {
-              e.stopPropagation();
-              handleDeleteBulletin(b.id);
-            }}
-          >
-            <Trash2 className="h-5 w-5 text-red-600" />
-          </button>
-        )}
+                <div className="flex items-center gap-3">
+          {canEditDisplay(b) && (
+            <button
+              title={isOnDisplay(b) ? 'On firehouse displays: click to change' : 'Show on firehouse displays'}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (editingDisplayId === b.id) {
+                  setEditingDisplayId(null);
+                } else {
+                  setEditingDisplayId(b.id);
+                  setEditDisplayMinutes(240);
+                  setEditDisplayCritical(isOnDisplay(b) && !!b.display_critical);
+                }
+              }}
+            >
+              <Tv className={`h-5 w-5 ${isOnDisplay(b) ? 'text-green-600' : 'text-gray-400 hover:text-gray-600'}`} />
+            </button>
+          )}
+          {(bulletinPermissions.canDelete || user.role === 'admin' || b.author_id === user.id) && (
+            <button 
+              onClick={(e) => {
+                e.stopPropagation();
+                handleDeleteBulletin(b.id);
+              }}
+            >
+              <Trash2 className="h-5 w-5 text-red-600" />
+            </button>
+          )}
+        </div>
       </div>
             {editingDisplayId === b.id && (
         <div className="mb-3 p-3 border rounded bg-gray-50 space-y-2" onClick={(e) => e.stopPropagation()}>
